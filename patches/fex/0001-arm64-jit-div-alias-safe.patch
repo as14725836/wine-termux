@@ -1,0 +1,61 @@
+--- a/FEXCore/Source/Interface/Core/JIT/ALUOps.cpp
++++ b/FEXCore/Source/Interface/Core/JIT/ALUOps.cpp
+@@ -1044,8 +1044,12 @@
+       Divisor = TMP2;
+     }
+ 
+-    sdiv(EmitSize, Quotient, Lower, Divisor);
+-    msub(EmitSize, Remainder, Quotient, Divisor, Lower);
++    // Lower/Divisor can be TMP1/TMP2 (sign extended above) or killed sources
++    // that alias Quotient/Remainder; use scratch registers TMP3/TMP4.
++    sdiv(EmitSize, TMP3, Lower, Divisor);
++    msub(EmitSize, TMP4, TMP3, Divisor, Lower);
++    mov(EmitSize, Quotient, TMP3);
++    mov(EmitSize, Remainder, TMP4);
+     return;
+   }
+ 
+@@ -1133,8 +1137,11 @@
+     (void)Bind(&Only64Bit);
+     // 64-Bit only
+     {
+-      sdiv(EmitSize, Quotient, Lower, Divisor);
+-      msub(EmitSize, Remainder, Quotient, Divisor, Lower);
++      // Signed variant of the alias-safe 64-bit divide.
++      sdiv(EmitSize, TMP1, Lower, Divisor);
++      msub(EmitSize, TMP2, TMP1, Divisor, Lower);
++      mov(EmitSize, Quotient, TMP1);
++      mov(EmitSize, Remainder, TMP2);
+     }
+ 
+     (void)Bind(&LongDIVRet);
+@@ -1157,8 +1164,12 @@
+   // So you can have up to a 128bit divide from x86-64=
+   if (Op->Upper.IsInvalid()) {
+     const auto EmitSize = ConvertSize(IROp);
+-    udiv(EmitSize, Quotient, Lower, Divisor);
+-    msub(EmitSize, Remainder, Quotient, Divisor, Lower);
++    // Quotient/Remainder may be assigned the same host registers as the (killed)
++    // Lower/Divisor sources, so compute into scratch registers first.
++    udiv(EmitSize, TMP3, Lower, Divisor);
++    msub(EmitSize, TMP4, TMP3, Divisor, Lower);
++    mov(EmitSize, Quotient, TMP3);
++    mov(EmitSize, Remainder, TMP4);
+     return;
+   }
+ 
+@@ -1216,8 +1227,12 @@
+     (void)Bind(&Only64Bit);
+     // 64-Bit only
+     {
+-      udiv(EmitSize, Quotient, Lower, Divisor);
+-      msub(EmitSize, Remainder, Quotient, Divisor, Lower);
++      // Quotient/Remainder can alias the killed Lower/Divisor registers; do the
++      // divide in scratch registers so the msub still sees the originals.
++      udiv(EmitSize, TMP1, Lower, Divisor);
++      msub(EmitSize, TMP2, TMP1, Divisor, Lower);
++      mov(EmitSize, Quotient, TMP1);
++      mov(EmitSize, Remainder, TMP2);
+     }
+ 
+     (void)Bind(&LongDIVRet);

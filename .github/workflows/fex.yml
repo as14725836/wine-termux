@@ -330,6 +330,15 @@ jobs:
           git fetch --tags origin >/dev/null 2>&1 || true
           git submodule update --init --recursive --depth=1 || git submodule update --init --recursive
 
+          # ---- 仓库内 FEX 补丁（patches/fex/*.patch）----
+          for P in /tmp/patches/fex/*.patch; do
+            [ -e "$P" ] || continue
+            echo "Applying FEX patch: $(basename "$P")"
+            if ! git apply --check "$P"; then echo "FATAL: 补丁无法应用: $P"; exit 1; fi
+            git apply "$P"
+          done
+          git diff --stat || true
+
           FEX_COMMIT="$(git rev-parse --short HEAD)"
           export FEX_COMMIT
           git log -1 --format='commit %H%nsubject %s' || true
